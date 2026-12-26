@@ -604,6 +604,7 @@
       </table>
     </div>
     <p id="extNoteEl" class="text-xs text-slate-400 mt-2 hidden"></p>
+    <p id="unratedEvidenceNote" class="hidden text-xs text-purple-900 mt-2 px-3 py-2 bg-purple-50 border border-purple-200 rounded-lg"></p>
   </section>
 
   <!-- Print-only report header (title + date + institutional logo) -->
@@ -2439,6 +2440,41 @@ function findSameClass(drugList) {
     .map(([cls, arr]) => ({ cls, drugs: arr }));
 }
 
+// Supplementary evidence for exact, fully unscored ingredients only.
+// 2019 AGS Beers, Table 7: https://doi.org/10.1111/jgs.15767
+// 2023 AGS Beers, Table 8: https://doi.org/10.1111/jgs.18372 (low US use).
+// Identity mapping A03BB03: https://precision.fda.gov/ginas/app/ui/substances/VDR09VTQ8U
+// R06AB02: https://atcddd.fhi.no/atc_ddd_index/?code=R06AB02&showdescription=no
+// This is an evidence note, not an additional score or risk calculation.
+const _UNRATED_BEERS_NOTES = new Map([
+  ['A03BB03', 'Methylscopolamine (methscopolamine)'],
+  ['R06AB02', 'Dexchlorpheniramine']
+]);
+function renderUnratedEvidenceNote() {
+  const note = document.getElementById('unratedEvidenceNote');
+  if (!note) return;
+  const codes = [...new Set(selected.filter(d => d.ext === true && _UNRATED_BEERS_NOTES.has(d.atc)).map(d => d.atc))];
+  note.textContent = '';
+  note.classList.toggle('hidden', !codes.length);
+  if (!codes.length) return;
+  const names = codes.map(code => _UNRATED_BEERS_NOTES.get(code)).join(LANG === 'zh' ? '、' : ', ');
+  note.append(document.createTextNode(LANG === 'zh'
+    ? `補充文獻註記（不計分）：${names} 未有本工具六量表的查核分數，但 2019 AGS Beers Criteria 將其列為具強抗膽鹼特性的藥物；2023 年因美國使用率低移至表 8，並非不再具抗膽鹼作用。老年病人用藥評估可額外參考，原量表分數不變。`
+    : `Additional evidence (not scored): no verified scores in this tool's six scales for ${names}. The 2019 AGS Beers Criteria identified these medicines as strongly anticholinergic; their move to Table 8 in 2023 reflected low US use rather than evidence of absent anticholinergic activity. Consider this evidence separately when reviewing medicines in older adults. Scale scores are unchanged.`));
+  for (const [label, url] of [
+    ['2019 AGS Beers, Table 7', 'https://doi.org/10.1111/jgs.15767'],
+    ['2023 AGS Beers, Table 8', 'https://doi.org/10.1111/jgs.18372']
+  ]) {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.className = 'underline ml-2';
+    link.textContent = label;
+    note.append(link);
+  }
+}
+
 function render() {
   const tot = totals();
   $("drugCount").textContent = selected.length ? `(${selected.length})` : "";
@@ -2496,6 +2532,7 @@ function render() {
   SCALES.forEach(s => $("total-"+s).textContent = tot[s]);
   $("extNoteEl").textContent = t('extNote');
   $("extNoteEl").classList.toggle("hidden", !selected.some(d => d.ext || d.na));
+  renderUnratedEvidenceNote();
 
   if (!selected.length) return;
 
